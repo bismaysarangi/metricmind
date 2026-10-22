@@ -1,0 +1,46 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
+import os
+
+from config import get_settings
+from api.upload import router as upload_router
+
+settings = get_settings()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    os.makedirs(settings.upload_dir, exist_ok=True)
+    os.makedirs(settings.chroma_db_path, exist_ok=True)
+    yield
+
+app = FastAPI(
+    title="MetricMind API",
+    description="AI Business Analyst combining numerical and textual evidence",
+    version="0.1.0",
+    lifespan=lifespan
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(upload_router, prefix="/api/v1")
+
+@app.get("/health")
+async def health_check():
+    return {
+        "status": "healthy",
+        "version": "0.1.0"
+    }
+
+@app.get("/")
+async def root():
+    return {
+        "message": "Welcome to MetricMind API",
+        "docs": "/docs"
+    }
