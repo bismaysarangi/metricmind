@@ -5,6 +5,7 @@ import os
 
 from config import get_settings
 from api.upload import router as upload_router
+from api.analysis import router as analysis_router
 
 settings = get_settings()
 
@@ -30,6 +31,7 @@ app.add_middleware(
 )
 
 app.include_router(upload_router, prefix="/api/v1")
+app.include_router(analysis_router, prefix="/api/v1")
 
 @app.get("/health")
 async def health_check():
