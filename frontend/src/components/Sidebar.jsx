@@ -10,6 +10,7 @@ import {
   BarChart2,
   Plus,
   X,
+  LogOut,
 } from "lucide-react";
 
 function formatBytes(bytes) {
@@ -35,6 +36,8 @@ export default function Sidebar({
   onNewChat,
   isOpen,
   onClose,
+  user,
+  onSignOut,
 }) {
   const onDrop = useCallback(
     (acceptedFiles) => {
@@ -80,9 +83,11 @@ export default function Sidebar({
         {/* Brand Header */}
         <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] px-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-white shadow-sm">
-              <BarChart2 className="h-4 w-4" />
-            </div>
+            <img
+              src="/square logo.png"
+              alt="MetricMind"
+              className="h-7 w-7 rounded-lg object-contain"
+            />
             <div className="flex items-baseline gap-1.5">
               <span className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
                 MetricMind
@@ -305,6 +310,35 @@ export default function Sidebar({
             )}
           </div>
         </div>
+
+        {/* User Profile & Sign Out */}
+        {user && (
+          <div className="border-t border-[var(--border-subtle)] p-3">
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-surface)] px-2.5 py-2 border border-[var(--border-subtle)]">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[11px] font-semibold text-[var(--accent)] border border-[var(--accent-border)]">
+                  {user.initials}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium text-[var(--text-primary)]">
+                    {user.name}
+                  </p>
+                  <p className="truncate text-[10px] text-[var(--text-muted)]">
+                    {user.email}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={onSignOut}
+                title="Sign out"
+                aria-label="Sign out"
+                className="rounded-md p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-rose-500"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </aside>
     </>
   );

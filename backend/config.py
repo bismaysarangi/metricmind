@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     chunk_size: int = 500
     chunk_overlap: int = 50
     top_k_results: int = 5
+    jwt_secret: str = "metricmind-dev-secret-change-in-prod"
+    jwt_expire_minutes: int = 1440
 
     class Config:
         env_file = ".env"

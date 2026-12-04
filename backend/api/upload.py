@@ -1,16 +1,27 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
 from fastapi.responses import JSONResponse
 import os
 import shutil
 from config import get_settings
+from api.auth import get_current_user
 
 settings = get_settings()
 router = APIRouter(prefix="/upload", tags=["Upload"])
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".pdf"}
 
+
+def _user_upload_dir(user_id: int) -> str:
+    path = os.path.join(settings.upload_dir, f"user_{user_id}")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
 @router.post("/")
-async def upload_file(file: UploadFile = File(...)):
+async def upload_file(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+):
     ext = os.path.splitext(file.filename)[1].lower()
     
     if ext not in ALLOWED_EXTENSIONS:
@@ -20,7 +31,8 @@ async def upload_file(file: UploadFile = File(...)):
         )
     
     file_size = 0
-    file_path = os.path.join(settings.upload_dir, file.filename)
+    user_dir = _user_upload_dir(current_user["id"])
+    file_path = os.path.join(user_dir, file.filename)
     
     with open(file_path, "wb") as buffer:
         while chunk := await file.read(1024 * 1024):
@@ -41,13 +53,14 @@ async def upload_file(file: UploadFile = File(...)):
     })
 
 @router.get("/files")
-async def list_files():
-    if not os.path.exists(settings.upload_dir):
+async def list_files(current_user: dict = Depends(get_current_user)):
+    user_dir = _user_upload_dir(current_user["id"])
+    if not os.path.exists(user_dir):
         return {"files": []}
     
     files = []
-    for filename in os.listdir(settings.upload_dir):
-        filepath = os.path.join(settings.upload_dir, filename)
+    for filename in os.listdir(user_dir):
+        filepath = os.path.join(user_dir, filename)
         ext = os.path.splitext(filename)[1].lower()
         if ext in ALLOWED_EXTENSIONS:
             files.append({

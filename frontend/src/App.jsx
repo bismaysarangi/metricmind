@@ -5,6 +5,9 @@ import ContextBar from "./components/ContextBar";
 import EmptyState from "./components/EmptyState";
 import ChatMessage from "./components/ChatMessage";
 import ChatInput from "./components/ChatInput";
+import AuthPage from "./components/AuthPage";
+import LandingPage from "./components/LandingPage";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import {
   uploadFile,
   listFiles,
@@ -37,7 +40,8 @@ class ChatErrorBoundary extends Component {
   }
 }
 
-export default function App() {
+function Workspace({ theme, toggleTheme }) {
+  const { user, signOut } = useAuth();
   const [files, setFiles] = useState([]);
   const [indexedDocs, setIndexedDocs] = useState([]);
   const [selectedCsv, setSelectedCsv] = useState(null);
@@ -49,27 +53,6 @@ export default function App() {
   const [backendOnline, setBackendOnline] = useState(false);
   const [bannerError, setBannerError] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem("metricmind-theme");
-    if (saved === "light" || saved === "dark") return saved;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  });
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-    localStorage.setItem("metricmind-theme", theme);
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
-  };
 
   const messagesEndRef = useRef(null);
 
@@ -260,6 +243,8 @@ export default function App() {
         onNewChat={handleNewChat}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        user={user}
+        onSignOut={signOut}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -322,5 +307,70 @@ export default function App() {
         <ChatInput onSend={handleSend} isLoading={isLoading} />
       </div>
     </div>
+  );
+}
+
+function AppContent() {
+  const { isAuthenticated, isLoading, signInDemo } = useAuth();
+  const [authView, setAuthView] = useState(null); // null | "signin" | "signup"
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem("metricmind-theme");
+    if (saved === "light" || saved === "dark") return saved;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "dark") {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
+    }
+    localStorage.setItem("metricmind-theme", theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg-app)] text-[var(--text-secondary)]">
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    if (authView) {
+      return (
+        <AuthPage
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          initialMode={authView}
+          onBack={() => setAuthView(null)}
+        />
+      );
+    }
+    return (
+      <LandingPage
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onOpenAuth={(mode) => setAuthView(mode)}
+        onDemoLogin={signInDemo}
+      />
+    );
+  }
+
+  return <Workspace theme={theme} toggleTheme={toggleTheme} />;
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }

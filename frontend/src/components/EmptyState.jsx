@@ -37,9 +37,11 @@ const STARTER_PROMPTS = [
 export default function EmptyState({ onSelectPrompt, hasFiles }) {
   return (
     <div className="mx-auto flex max-w-2xl flex-col items-center justify-center px-4 py-14 text-center">
-      <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-sm">
-        <BarChart2 className="h-6 w-6 text-[var(--accent)]" />
-      </div>
+      <img
+        src="/square logo.png"
+        alt="MetricMind"
+        className="mb-5 h-12 w-12 rounded-2xl border border-[var(--border-subtle)] object-contain shadow-sm"
+      />
 
       <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
         Ask anything about your business data
