@@ -62,7 +62,7 @@ def calculate_revenue_metrics(df: pd.DataFrame, revenue_col: str, time_col: Opti
     if time_col and time_col in df.columns:
         time_series = df.groupby(time_col)[revenue_col].sum().reset_index()
         time_series["growth_rate"] = time_series[revenue_col].pct_change() * 100
-        metrics["time_series"] = time_series.to_dict(orient="records")
+        metrics["time_series"] = time_series.fillna(0).to_dict(orient="records")
         
         best_period = time_series.loc[time_series[revenue_col].idxmax()]
         worst_period = time_series.loc[time_series[revenue_col].idxmin()]

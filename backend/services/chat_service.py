@@ -1,10 +1,10 @@
 from typing import Optional
 import os
-
 from services.data_analysis import load_file, calculate_revenue_metrics, detect_anomalies, calculate_growth_trends
 from services.vector_store import search_similar
 from services.llm_service import generate_answer
 from config import get_settings
+import math
 
 settings = get_settings()
 
@@ -78,6 +78,8 @@ def answer_question(question: str, csv_filename: Optional[str] = None, pdf_filen
     intents = detect_analysis_intent(question)
 
     calculated_metrics = run_smart_analysis(question, csv_filename, intents)
+    if calculated_metrics:
+        calculated_metrics = sanitize_floats(calculated_metrics)
 
     retrieved_chunks = []
     if pdf_filename:
@@ -114,3 +116,14 @@ def answer_question(question: str, csv_filename: Optional[str] = None, pdf_filen
         },
         "intents_detected": intents
     }
+
+def sanitize_floats(obj):
+    if isinstance(obj, float):
+        if math.isnan(obj) or math.isinf(obj):
+            return 0.0
+        return obj
+    elif isinstance(obj, dict):
+        return {k: sanitize_floats(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [sanitize_floats(i) for i in obj]
+    return obj
