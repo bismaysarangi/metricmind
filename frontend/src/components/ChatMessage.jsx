@@ -1,157 +1,204 @@
+import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import {
   User,
-  Bot,
-  ChevronDown,
-  ChevronUp,
-  Database,
   BarChart2,
+  Copy,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Terminal,
+  FileText,
+  AlertCircle,
 } from "lucide-react";
-import { useState } from "react";
 
-const EvidencePanel = ({ evidence }) => {
-  const [open, setOpen] = useState(false);
-  const hasChunks = evidence?.retrieved_chunks?.length > 0;
-  const hasMetrics = evidence?.calculated_metrics;
+export default function ChatMessage({ message }) {
+  const [copied, setCopied] = useState(false);
+  const [showEvidence, setShowEvidence] = useState(false);
 
-  if (!hasChunks && !hasMetrics) return null;
+  const isUser = message.role === "user";
+  const isError = message.isError;
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(message.content || "");
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  const pdfSources =
+    message.pdf_evidence || message.sources || message.rag_sources || [];
+  const dataEvidence =
+    message.data_evidence ||
+    message.pandas_result ||
+    message.calculations ||
+    message.pandas_code ||
+    null;
+
+  const hasEvidence =
+    (Array.isArray(pdfSources) && pdfSources.length > 0) ||
+    Boolean(dataEvidence);
+
+  if (isUser) {
+    return (
+      <div className="flex justify-end">
+        <div className="flex max-w-2xl items-start gap-3">
+          <div className="rounded-2xl rounded-tr-sm border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-sm leading-relaxed text-[var(--text-primary)] shadow-2xs">
+            {message.content}
+          </div>
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+            <User className="h-3.5 w-3.5" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="mt-3 border border-[#30363d] rounded-lg overflow-hidden">
-      <button
-        onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between px-4 py-2.5 bg-[#161b22] text-xs text-[#7d8590] hover:text-[#e6edf3] transition-colors"
+    <div className="flex items-start gap-3">
+      <div
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${
+          isError
+            ? "border-rose-500/30 bg-rose-500/10 text-rose-500"
+            : "border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]"
+        }`}
       >
-        <div className="flex items-center gap-3">
-          {hasMetrics && (
-            <span className="flex items-center gap-1 text-green-400">
-              <BarChart2 size={12} />
-              Calculations used
-            </span>
-          )}
-          {hasChunks && (
-            <span className="flex items-center gap-1 text-blue-400">
-              <Database size={12} />
-              {evidence.retrieved_chunks.length} source
-              {evidence.retrieved_chunks.length > 1 ? "s" : ""} retrieved
-            </span>
-          )}
-        </div>
-        {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-      </button>
+        {isError ? (
+          <AlertCircle className="h-3.5 w-3.5" />
+        ) : (
+          <BarChart2 className="h-3.5 w-3.5" />
+        )}
+      </div>
 
-      {open && (
-        <div className="p-4 bg-[#0d1117] flex flex-col gap-4">
-          {hasChunks && (
-            <div>
-              <p className="text-xs font-medium text-[#7d8590] uppercase tracking-wider mb-2">
-                Retrieved Evidence
-              </p>
-              {evidence.retrieved_chunks.map((chunk, i) => (
-                <div
-                  key={i}
-                  className="p-3 rounded-lg bg-[#161b22] border border-[#30363d] mb-2"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs text-blue-400 font-mono">
-                      {chunk.metadata?.source}
-                    </span>
-                    <span className="text-xs text-[#7d8590]">
-                      Score: {chunk.similarity_score}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#7d8590] leading-relaxed line-clamp-3">
-                    {chunk.text}
-                  </p>
+      <div className="min-w-0 flex-1 space-y-3">
+        <div
+          className={`rounded-2xl rounded-tl-sm border px-5 py-4 shadow-2xs transition-colors duration-200 ${
+            isError
+              ? "border-rose-500/30 bg-rose-500/5 text-rose-600 dark:text-rose-300"
+              : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+          }`}
+        >
+          <div className="markdown-body">
+            <ReactMarkdown>
+              {typeof message.content === "string"
+                ? message.content
+                : String(message.content ?? "")}
+            </ReactMarkdown>
+          </div>
+
+          {/* Evidence & Provenance Toggle */}
+          {hasEvidence && (
+            <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
+              <button
+                onClick={() => setShowEvidence(!showEvidence)}
+                className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+              >
+                {showEvidence ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                )}
+                <span>Evidence & Provenance</span>
+                {Array.isArray(pdfSources) && pdfSources.length > 0 && (
+                  <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                    {pdfSources.length} PDF{" "}
+                    {pdfSources.length === 1 ? "chunk" : "chunks"}
+                  </span>
+                )}
+              </button>
+
+              {showEvidence && (
+                <div className="mt-3 space-y-3">
+                  {dataEvidence && (
+                    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+                      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <Terminal className="h-3.5 w-3.5" />
+                        <span>Pandas Data Analysis</span>
+                      </div>
+                      <pre className="overflow-x-auto font-mono text-xs text-[var(--text-primary)]">
+                        {typeof dataEvidence === "string"
+                          ? dataEvidence
+                          : JSON.stringify(dataEvidence, null, 2)}
+                      </pre>
+                    </div>
+                  )}
+
+                  {Array.isArray(pdfSources) && pdfSources.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                        <FileText className="h-3.5 w-3.5" />
+                        <span>Retrieved PDF Evidence</span>
+                      </div>
+                      {pdfSources.map((src, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs text-[var(--text-secondary)]"
+                        >
+                          {typeof src === "string" ? (
+                            <p className="leading-relaxed">{src}</p>
+                          ) : (
+                            <>
+                              <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-[var(--text-muted)]">
+                                <span>
+                                  {src.source || src.filename || "Document"}
+                                  {src.page !== undefined
+                                    ? ` · Page ${src.page}`
+                                    : ""}
+                                </span>
+                                {src.score !== undefined && (
+                                  <span>
+                                    Score: {Number(src.score).toFixed(2)}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="leading-relaxed text-[var(--text-primary)]">
+                                {src.content || src.text || JSON.stringify(src)}
+                              </p>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              ))}
+              )}
+            </div>
+          )}
+
+          {/* Footer Metadata */}
+          {!isError && (
+            <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5 text-[11px] text-[var(--text-muted)]">
+              <div className="flex items-center gap-3 font-mono">
+                {message.model_used && <span>{String(message.model_used)}</span>}
+                {message.tokens_used != null && (
+                  <span>
+                    {typeof message.tokens_used === "object"
+                      ? message.tokens_used.total_tokens ??
+                        JSON.stringify(message.tokens_used)
+                      : message.tokens_used}{" "}
+                    tokens
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={handleCopy}
+                className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                title="Copy response"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-500" />
+                    <span className="text-emerald-500">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
             </div>
           )}
         </div>
-      )}
-    </div>
-  );
-};
-
-export default function ChatMessage({ message }) {
-  const isUser = message.role === "user";
-
-  return (
-    <div className={`flex gap-3 ${isUser ? "flex-row-reverse" : "flex-row"}`}>
-      <div
-        className={`
-        shrink-0 w-8 h-8 rounded-full flex items-center justify-center
-        ${isUser ? "bg-[#2f81f7]/20 text-[#2f81f7]" : "bg-[#3fb950]/20 text-[#3fb950]"}
-      `}
-      >
-        {isUser ? <User size={15} /> : <Bot size={15} />}
-      </div>
-
-      <div
-        className={`flex flex-col max-w-[85%] ${isUser ? "items-end" : "items-start"}`}
-      >
-        <div
-          className={`
-          px-4 py-3 rounded-2xl text-sm leading-relaxed
-          ${
-            isUser
-              ? "bg-[#2f81f7] text-white rounded-tr-sm"
-              : "bg-[#161b22] border border-[#30363d] text-[#e6edf3] rounded-tl-sm"
-          }
-        `}
-        >
-          {isUser ? (
-            <p>{message.content}</p>
-          ) : (
-            <ReactMarkdown
-              components={{
-                p: ({ children }) => (
-                  <p className="mb-2 last:mb-0">{children}</p>
-                ),
-                strong: ({ children }) => (
-                  <strong className="font-semibold text-white">
-                    {children}
-                  </strong>
-                ),
-                table: ({ children }) => (
-                  <div className="overflow-x-auto my-2">
-                    <table className="text-xs border-collapse w-full">
-                      {children}
-                    </table>
-                  </div>
-                ),
-                th: ({ children }) => (
-                  <th className="border border-[#30363d] px-3 py-1.5 text-left font-medium text-[#7d8590]">
-                    {children}
-                  </th>
-                ),
-                td: ({ children }) => (
-                  <td className="border border-[#30363d] px-3 py-1.5">
-                    {children}
-                  </td>
-                ),
-                li: ({ children }) => (
-                  <li className="ml-4 mb-1 list-disc">{children}</li>
-                ),
-                code: ({ children }) => (
-                  <code className="bg-[#0d1117] px-1.5 py-0.5 rounded text-xs font-mono text-[#79c0ff]">
-                    {children}
-                  </code>
-                ),
-              }}
-            >
-              {message.content}
-            </ReactMarkdown>
-          )}
-        </div>
-
-        {message.tokens && (
-          <p className="text-xs text-[#484f58] mt-1 px-1">
-            {message.tokens} tokens · {message.model}
-          </p>
-        )}
-
-        {message.evidence && <EvidencePanel evidence={message.evidence} />}
       </div>
     </div>
   );

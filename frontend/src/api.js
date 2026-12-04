@@ -1,16 +1,14 @@
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: "http://localhost:8000/api/v1",
+  baseURL: "/api/v1",
   timeout: 60000,
 });
 
 export const uploadFile = async (file) => {
   const formData = new FormData();
   formData.append("file", file);
-  const response = await api.post("/upload/", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
-  });
+  const response = await api.post("/upload/", formData);
   return response.data;
 };
 
@@ -39,5 +37,12 @@ export const indexPdf = async (filename) => {
 
 export const getIndexedDocuments = async () => {
   const response = await api.get("/rag/documents");
+  return response.data;
+};
+
+export const checkHealth = async () => {
+  const response = await axios.get("/health", {
+    timeout: 5000,
+  });
   return response.data;
 };

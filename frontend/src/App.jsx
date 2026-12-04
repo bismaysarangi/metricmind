@@ -1,241 +1,326 @@
-import { useState, useRef, useEffect } from "react";
-import { BarChart3, GitBranch, Moon, Sun, Zap } from "lucide-react";
-import FileUpload from "./components/FileUpload";
+import React, { useState, useEffect, useRef, useCallback, Component } from "react";
+import { Loader2, AlertTriangle, X } from "lucide-react";
+import Sidebar from "./components/Sidebar";
+import ContextBar from "./components/ContextBar";
+import EmptyState from "./components/EmptyState";
 import ChatMessage from "./components/ChatMessage";
 import ChatInput from "./components/ChatInput";
-import { sendMessage } from "./api";
+import {
+  uploadFile,
+  listFiles,
+  sendMessage,
+  indexPdf,
+  getIndexedDocuments,
+  checkHealth,
+} from "./api";
 
-const SUGGESTIONS = [
-  "Which region had the highest revenue?",
-  "What caused the revenue decline?",
-  "Show me anomalies in the sales data",
-  "What are the growth trends over time?",
-];
+class ChatErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-500">
+          <p className="font-semibold">Failed to render message:</p>
+          <pre className="mt-1 overflow-x-auto font-mono">
+            {this.state.error?.message || String(this.state.error)}
+          </pre>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
+  const [files, setFiles] = useState([]);
+  const [indexedDocs, setIndexedDocs] = useState([]);
+  const [selectedCsv, setSelectedCsv] = useState(null);
+  const [selectedPdf, setSelectedPdf] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [uploadedFiles, setUploadedFiles] = useState([]);
-  const [selectedFiles, setSelectedFiles] = useState({ csv: null, pdf: null });
-  const [darkMode, setDarkMode] = useState(true);
-  const bottomRef = useRef(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [indexingFile, setIndexingFile] = useState(null);
+  const [backendOnline, setBackendOnline] = useState(false);
+  const [bannerError, setBannerError] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem("metricmind-theme");
+    if (saved === "light" || saved === "dark") return saved;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  });
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    const root = document.documentElement;
+    if (theme === "dark") {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
+    }
+    localStorage.setItem("metricmind-theme", theme);
+  }, [theme]);
 
-  const hasFiles = uploadedFiles.length > 0;
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
+
+  const messagesEndRef = useRef(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, isLoading]);
+
+  const refreshWorkspace = useCallback(async () => {
+    try {
+      await checkHealth();
+      setBackendOnline(true);
+
+      const [filesRes, docsRes] = await Promise.all([
+        listFiles(),
+        getIndexedDocuments().catch(() => ({ documents: [] })),
+      ]);
+
+      const fetchedFiles = filesRes?.files || [];
+      setFiles(fetchedFiles);
+
+      // Normalize indexed documents list
+      const rawDocs = docsRes?.documents || docsRes?.files || [];
+      const docNames = rawDocs.map((d) =>
+        typeof d === "string" ? d : d.filename || d.source || ""
+      );
+      setIndexedDocs(docNames.filter(Boolean));
+
+      // Auto-select first available CSV/XLSX and PDF if nothing is selected
+      setSelectedCsv((prev) => {
+        if (prev && fetchedFiles.some((f) => f.filename === prev)) return prev;
+        const firstTab = fetchedFiles.find(
+          (f) => f.type === "csv" || f.type === "xlsx"
+        );
+        return firstTab ? firstTab.filename : null;
+      });
+
+      setSelectedPdf((prev) => {
+        if (prev && fetchedFiles.some((f) => f.filename === prev)) return prev;
+        const firstPdf = fetchedFiles.find((f) => f.type === "pdf");
+        return firstPdf ? firstPdf.filename : null;
+      });
+    } catch {
+      setBackendOnline(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshWorkspace();
+    const interval = setInterval(async () => {
+      try {
+        await checkHealth();
+        setBackendOnline(true);
+      } catch {
+        setBackendOnline(false);
+      }
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [refreshWorkspace]);
+
+  const handleUpload = async (acceptedFiles) => {
+    setIsUploading(true);
+    setBannerError(null);
+    try {
+      for (const file of acceptedFiles) {
+        const res = await uploadFile(file);
+        const uploadedName = res?.filename || file.name;
+        const ext = uploadedName.split(".").pop().toLowerCase();
+
+        if (ext === "pdf") {
+          setSelectedPdf(uploadedName);
+          setIndexingFile(uploadedName);
+          try {
+            await indexPdf(uploadedName);
+          } catch (err) {
+            setBannerError(
+              `Uploaded ${uploadedName}, but RAG indexing failed: ${
+                err.response?.data?.detail || err.message
+              }`
+            );
+          } finally {
+            setIndexingFile(null);
+          }
+        } else if (ext === "csv" || ext === "xlsx") {
+          setSelectedCsv(uploadedName);
+        }
+      }
+      await refreshWorkspace();
+    } catch (err) {
+      setBannerError(
+        err.response?.data?.detail || err.message || "File upload failed."
+      );
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleIndexPdf = async (filename) => {
+    setIndexingFile(filename);
+    setBannerError(null);
+    try {
+      await indexPdf(filename);
+      await refreshWorkspace();
+    } catch (err) {
+      setBannerError(
+        `Failed to index ${filename}: ${
+          err.response?.data?.detail || err.message
+        }`
+      );
+    } finally {
+      setIndexingFile(null);
+    }
+  };
 
   const handleSend = async (question) => {
-    setMessages((prev) => [...prev, { role: "user", content: question }]);
-    setLoading(true);
+    const userMsg = {
+      id: Date.now().toString(),
+      role: "user",
+      content: question,
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setIsLoading(true);
+    setBannerError(null);
 
     try {
-      const result = await sendMessage(
-        question,
-        selectedFiles.csv,
-        selectedFiles.pdf,
-      );
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: result.answer,
-          evidence: result.evidence,
-          tokens: result.tokens_used?.total_tokens,
-          model: result.model_used,
-        },
-      ]);
+      const res = await sendMessage(question, selectedCsv, selectedPdf);
+      const rawAnswer = res?.answer;
+      const formattedAnswer =
+        typeof rawAnswer === "string"
+          ? rawAnswer
+          : rawAnswer != null
+          ? JSON.stringify(rawAnswer, null, 2)
+          : "No response received from the server.";
+
+      const assistantMsg = {
+        id: `${Date.now()}-ai`,
+        role: "assistant",
+        content: formattedAnswer,
+        model_used: res?.model_used,
+        tokens_used: res?.tokens_used,
+        pdf_evidence: res?.pdf_evidence || res?.sources || res?.rag_sources,
+        data_evidence:
+          res?.data_evidence ||
+          res?.pandas_result ||
+          res?.calculations ||
+          res?.pandas_code,
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: `Something went wrong: ${err.response?.data?.detail || err.message}`,
-        },
-      ]);
+      const errorMsg = {
+        id: `${Date.now()}-err`,
+        role: "assistant",
+        isError: true,
+        content:
+          err.response?.data?.detail ||
+          err.message ||
+          "An error occurred while analyzing your question.",
+      };
+      setMessages((prev) => [...prev, errorMsg]);
+    } finally {
+      setIsLoading(false);
     }
-    setLoading(false);
+  };
+
+  const handleNewChat = () => {
+    setMessages([]);
+    setBannerError(null);
+    setSidebarOpen(false);
   };
 
   return (
-    <div
-      className={`min-h-screen ${darkMode ? "bg-[#0d1117] text-[#e6edf3]" : "bg-[#ffffff] text-[#1f2328]"}`}
-    >
-      <header
-        className={`sticky top-0 z-50 border-b ${darkMode ? "border-[#21262d] bg-[#0d1117]/95" : "border-[#d0d7de] bg-white/95"} backdrop-blur-sm`}
-      >
-        <div className="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-[#2f81f7]/20">
-              <BarChart3 size={18} className="text-[#2f81f7]" />
-            </div>
-            <span className="font-semibold text-base tracking-tight">
-              MetricMind
-            </span>
-            <span
-              className={`text-xs px-2 py-0.5 rounded-full border font-mono ${darkMode ? "border-[#30363d] text-[#7d8590]" : "border-[#d0d7de] text-[#656d76]"}`}
-            >
-              beta
-            </span>
-          </div>
+    <div className="flex h-screen w-screen overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)] transition-colors duration-200">
+      <Sidebar
+        files={files}
+        indexedDocs={indexedDocs}
+        selectedCsv={selectedCsv}
+        selectedPdf={selectedPdf}
+        onSelectCsv={setSelectedCsv}
+        onSelectPdf={setSelectedPdf}
+        onUpload={handleUpload}
+        onIndexPdf={handleIndexPdf}
+        isUploading={isUploading}
+        indexingFile={indexingFile}
+        backendOnline={backendOnline}
+        onNewChat={handleNewChat}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
 
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3fb950]/10 border border-[#3fb950]/20">
-              <Zap size={12} className="text-[#3fb950]" />
-              <span className="text-xs text-[#3fb950] font-medium">
-                Groq powered
-              </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ContextBar
+          selectedCsv={selectedCsv}
+          selectedPdf={selectedPdf}
+          onClearCsv={() => setSelectedCsv(null)}
+          onClearPdf={() => setSelectedPdf(null)}
+          onOpenSidebar={() => setSidebarOpen(true)}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
+
+        {bannerError && (
+          <div className="flex items-center justify-between border-b border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-300">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span>{bannerError}</span>
             </div>
             <button
-              onClick={() => setDarkMode(!darkMode)}
-              className={`p-2 rounded-lg transition-colors ${darkMode ? "hover:bg-[#21262d] text-[#7d8590]" : "hover:bg-[#f6f8fa] text-[#656d76]"}`}
+              onClick={() => setBannerError(null)}
+              className="rounded p-0.5 hover:bg-rose-500/20"
             >
-              {darkMode ? <Sun size={16} /> : <Moon size={16} />}
+              <X className="h-3.5 w-3.5" />
             </button>
-            <a
-              href="https://github.com"
-              className={`p-2 rounded-lg transition-colors ${darkMode ? "hover:bg-[#21262d] text-[#7d8590]" : "hover:bg-[#f6f8fa] text-[#656d76]"}`}
-            >
-              <GitBranch size={16} />
-            </a>
           </div>
-        </div>
-      </header>
+        )}
 
-      <main className="max-w-7xl mx-auto px-6 py-6 h-[calc(100vh-56px)] flex gap-6">
-        <aside className="w-72 shrink-0 flex flex-col gap-4">
-          <div>
-            <h2 className="text-xs font-semibold text-[#7d8590] uppercase tracking-wider mb-3">
-              Data Sources
-            </h2>
-            <FileUpload
-              uploadedFiles={uploadedFiles}
-              setUploadedFiles={setUploadedFiles}
-              selectedFiles={selectedFiles}
-              setSelectedFiles={setSelectedFiles}
-            />
-          </div>
-
-          {!hasFiles && (
-            <div
-              className={`p-4 rounded-xl border ${darkMode ? "border-[#30363d] bg-[#161b22]" : "border-[#d0d7de] bg-[#f6f8fa]"}`}
-            >
-              <p className="text-xs font-medium text-[#7d8590] uppercase tracking-wider mb-3">
-                How it works
-              </p>
-              <div className="flex flex-col gap-3">
-                {[
-                  {
-                    step: "01",
-                    text: "Upload a CSV or Excel file with your business data",
-                  },
-                  {
-                    step: "02",
-                    text: "Upload a PDF report for contextual evidence",
-                  },
-                  { step: "03", text: "Ask questions in plain English" },
-                  {
-                    step: "04",
-                    text: "Get answers backed by calculations and citations",
-                  },
-                ].map(({ step, text }) => (
-                  <div key={step} className="flex items-start gap-3">
-                    <span className="text-xs font-mono text-[#2f81f7] shrink-0 mt-0.5">
-                      {step}
-                    </span>
-                    <span className="text-xs text-[#7d8590] leading-relaxed">
-                      {text}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </aside>
-
-        <section className="flex-1 flex flex-col min-h-0">
-          <div className="flex-1 overflow-y-auto flex flex-col">
+        {/* Chat Stream */}
+        <main className="flex-1 overflow-y-auto px-4 py-6">
+          <div className="mx-auto max-w-3xl space-y-6">
             {messages.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center gap-8">
-                <div className="text-center">
-                  <div className="inline-flex p-4 rounded-2xl bg-[#2f81f7]/10 mb-4">
-                    <BarChart3 size={32} className="text-[#2f81f7]" />
-                  </div>
-                  <h1 className="text-2xl font-semibold mb-2">
-                    What do you want to analyse?
-                  </h1>
-                  <p className="text-sm text-[#7d8590] max-w-md">
-                    Upload your business data and reports, then ask questions in
-                    plain English. MetricMind combines numerical analysis with
-                    document retrieval to give evidence-based answers.
-                  </p>
-                </div>
-
-                {hasFiles && (
-                  <div className="grid grid-cols-2 gap-2 w-full max-w-lg">
-                    {SUGGESTIONS.map((s) => (
-                      <button
-                        key={s}
-                        onClick={() => handleSend(s)}
-                        className={`p-3 rounded-xl text-left text-sm border transition-colors ${
-                          darkMode
-                            ? "border-[#30363d] bg-[#161b22] hover:border-[#484f58] text-[#7d8590] hover:text-[#e6edf3]"
-                            : "border-[#d0d7de] bg-[#f6f8fa] hover:border-[#0969da] text-[#656d76] hover:text-[#1f2328]"
-                        }`}
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <EmptyState
+                onSelectPrompt={handleSend}
+                hasFiles={files.length > 0}
+              />
             ) : (
-              <div className="flex flex-col gap-6 py-4">
-                {messages.map((msg, i) => (
-                  <ChatMessage key={i} message={msg} />
-                ))}
-                {loading && (
-                  <div className="flex gap-3">
-                    <div className="w-8 h-8 rounded-full bg-[#3fb950]/20 flex items-center justify-center">
-                      <div className="w-4 h-4 rounded-full border-2 border-[#3fb950] border-t-transparent animate-spin" />
-                    </div>
-                    <div className="px-4 py-3 rounded-2xl rounded-tl-sm bg-[#161b22] border border-[#30363d]">
-                      <div className="flex gap-1 items-center h-5">
-                        <div
-                          className="w-1.5 h-1.5 rounded-full bg-[#7d8590] animate-bounce"
-                          style={{ animationDelay: "0ms" }}
-                        />
-                        <div
-                          className="w-1.5 h-1.5 rounded-full bg-[#7d8590] animate-bounce"
-                          style={{ animationDelay: "150ms" }}
-                        />
-                        <div
-                          className="w-1.5 h-1.5 rounded-full bg-[#7d8590] animate-bounce"
-                          style={{ animationDelay: "300ms" }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-                <div ref={bottomRef} />
+              messages.map((msg) => (
+                <ChatErrorBoundary key={msg.id}>
+                  <ChatMessage message={msg} />
+                </ChatErrorBoundary>
+              ))
+            )}
+
+            {isLoading && (
+              <div className="flex items-center gap-3 text-xs text-[var(--text-secondary)]">
+                <div className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
+                </div>
+                <span className="animate-pulse">
+                  Analyzing dataset & retrieving PDF evidence...
+                </span>
               </div>
             )}
-          </div>
 
-          <div className="pt-4">
-            <ChatInput
-              onSend={handleSend}
-              loading={loading}
-              disabled={!hasFiles}
-            />
-            <p className="text-xs text-[#484f58] text-center mt-2">
-              MetricMind can make mistakes. Verify important figures
-              independently.
-            </p>
+            <div ref={messagesEndRef} />
           </div>
-        </section>
-      </main>
+        </main>
+
+        <ChatInput onSend={handleSend} isLoading={isLoading} />
+      </div>
     </div>
   );
 }
