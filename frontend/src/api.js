@@ -1,0 +1,43 @@
+import axios from "axios";
+
+const api = axios.create({
+  baseURL: "http://localhost:8000/api/v1",
+  timeout: 60000,
+});
+
+export const uploadFile = async (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await api.post("/upload/", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return response.data;
+};
+
+export const listFiles = async () => {
+  const response = await api.get("/upload/files");
+  return response.data;
+};
+
+export const sendMessage = async (question, csvFilename, pdfFilename) => {
+  const response = await api.post("/chat/", {
+    question,
+    csv_filename: csvFilename,
+    pdf_filename: pdfFilename,
+    top_k: 3,
+  });
+  return response.data;
+};
+
+export const indexPdf = async (filename) => {
+  const response = await api.post("/rag/index", {
+    filename,
+    collection_name: "documents",
+  });
+  return response.data;
+};
+
+export const getIndexedDocuments = async () => {
+  const response = await api.get("/rag/documents");
+  return response.data;
+};
