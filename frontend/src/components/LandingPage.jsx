@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  BarChart2,
   ArrowRight,
   Database,
   FileText,
@@ -41,7 +40,6 @@ export default function LandingPage({
   theme,
   onToggleTheme,
   onOpenAuth,
-  onDemoLogin,
 }) {
   const [activeScenario, setActiveScenario] = useState(0);
   const scenario = PREVIEW_SCENARIOS[activeScenario];
@@ -121,8 +119,8 @@ export default function LandingPage({
 
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
             Upload your CSV or Excel datasets alongside PDF business reports.
-            Ask questions in plain English and get answers backed by exact
-            Pandas computations and cited document evidence.
+            Ask questions in plain English and get answers grounded in Pandas
+            computations and retrieved document evidence.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -135,10 +133,10 @@ export default function LandingPage({
             </button>
 
             <button
-              onClick={onDemoLogin}
+              onClick={() => onOpenAuth("signin")}
               className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
             >
-              Try Demo Workspace
+              Sign In
             </button>
           </div>
         </div>
@@ -292,17 +290,18 @@ export default function LandingPage({
               Built for accuracy and speed
             </h2>
             <p className="mt-2 text-sm text-[var(--text-secondary)]">
-              No hallucinated math. Every answer is grounded in your data.
+              Calculations run in Pandas before the LLM summarizes, keeping
+              answers grounded in your data.
             </p>
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
               <Database className="mb-3 h-5 w-5 text-[var(--accent)]" />
-              <h3 className="text-sm font-semibold">Exact Pandas Math</h3>
+              <h3 className="text-sm font-semibold">Pandas-First Calculations</h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                Aggregations, margins, and anomaly detection run directly on
-                your CSV and Excel files.
+                Aggregations, margins, and anomaly detection are computed in
+                Pandas on your CSV and Excel files.
               </p>
             </div>
 
@@ -351,7 +350,7 @@ export default function LandingPage({
                 icon: CheckCircle2,
                 step: "03",
                 title: "Verify Every Claim",
-                desc: "Inspect the exact Pandas output and retrieved PDF chunks.",
+                desc: "Inspect the underlying Pandas metrics and retrieved PDF chunks alongside every answer.",
               },
             ].map((item) => {
               const Icon = item.icon;
@@ -379,7 +378,15 @@ export default function LandingPage({
 
       {/* Footer */}
       <footer className="border-t border-[var(--border-subtle)] py-6 text-center text-xs text-[var(--text-muted)]">
-        MetricMind · AI Business Analyst
+        MetricMind · AI Business Analyst · Built by{" "}
+        <a
+          href="https://github.com/bismaysarangi"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-[var(--text-secondary)] underline decoration-[var(--border-strong)] underline-offset-2 transition-colors hover:text-[var(--text-primary)]"
+        >
+          @bismaysarangi
+        </a>
       </footer>
     </div>
   );

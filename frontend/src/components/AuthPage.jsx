@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  BarChart2,
   Mail,
   Lock,
   User,
@@ -16,7 +15,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 
 export default function AuthPage({ theme, onToggleTheme, initialMode = "signin", onBack }) {
-  const { signIn, signUp, signInDemo } = useAuth();
+  const { signIn, signUp } = useAuth();
   const [mode, setMode] = useState(initialMode); // "signin" | "signup"
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -37,16 +36,6 @@ export default function AuthPage({ theme, onToggleTheme, initialMode = "signin",
       }
     } catch (err) {
       setError(err.message || "Authentication failed.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDemo = async () => {
-    setError(null);
-    setSubmitting(true);
-    try {
-      await signInDemo();
     } finally {
       setSubmitting(false);
     }
@@ -220,23 +209,6 @@ export default function AuthPage({ theme, onToggleTheme, initialMode = "signin",
               )}
             </button>
           </form>
-
-          <div className="my-4 flex items-center gap-3">
-            <div className="h-px flex-1 bg-[var(--border-subtle)]" />
-            <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-              or
-            </span>
-            <div className="h-px flex-1 bg-[var(--border-subtle)]" />
-          </div>
-
-          <button
-            type="button"
-            onClick={handleDemo}
-            disabled={submitting}
-            className="flex w-full items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] disabled:opacity-60"
-          >
-            Continue with Demo Account
-          </button>
         </div>
       </div>
     </div>

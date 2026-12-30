@@ -4,7 +4,7 @@ import { registerUser, loginUser, fetchCurrentUser } from "../api";
 const AuthContext = createContext(null);
 
 const TOKEN_KEY = "metricmind-auth-token";
-const DEMO_KEY = "metricmind-demo-session";
+const LEGACY_DEMO_KEY = "metricmind-demo-session";
 
 function getInitials(name) {
   if (!name) return "U";
@@ -44,14 +44,7 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      const demoRaw = localStorage.getItem(DEMO_KEY);
-      if (demoRaw) {
-        try {
-          setUser(JSON.parse(demoRaw));
-        } catch {
-          localStorage.removeItem(DEMO_KEY);
-        }
-      }
+      localStorage.removeItem(LEGACY_DEMO_KEY);
       setIsLoading(false);
     };
 
@@ -61,7 +54,6 @@ export function AuthProvider({ children }) {
   const signIn = async ({ email, password }) => {
     try {
       const res = await loginUser(email, password);
-      localStorage.removeItem(DEMO_KEY);
       localStorage.setItem(TOKEN_KEY, res.access_token);
       const formatted = formatUser(res.user);
       setUser(formatted);
@@ -76,7 +68,6 @@ export function AuthProvider({ children }) {
   const signUp = async ({ name, email, password }) => {
     try {
       const res = await registerUser(name, email, password);
-      localStorage.removeItem(DEMO_KEY);
       localStorage.setItem(TOKEN_KEY, res.access_token);
       const formatted = formatUser(res.user);
       setUser(formatted);
@@ -88,23 +79,9 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const signInDemo = async () => {
-    const demoUser = {
-      id: "usr_demo",
-      name: "Alex Morgan",
-      email: "analyst@metricmind.ai",
-      role: "Lead Analyst",
-      initials: "AM",
-    };
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.setItem(DEMO_KEY, JSON.stringify(demoUser));
-    setUser(demoUser);
-    return demoUser;
-  };
-
   const signOut = () => {
     localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(DEMO_KEY);
+    localStorage.removeItem(LEGACY_DEMO_KEY);
     setUser(null);
   };
 
@@ -116,7 +93,6 @@ export function AuthProvider({ children }) {
         isLoading,
         signIn,
         signUp,
-        signInDemo,
         signOut,
       }}
     >

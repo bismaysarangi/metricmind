@@ -311,7 +311,7 @@ function Workspace({ theme, toggleTheme }) {
 }
 
 function AppContent() {
-  const { isAuthenticated, isLoading, signInDemo } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [authView, setAuthView] = useState(null); // null | "signin" | "signup"
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem("metricmind-theme");
@@ -359,7 +359,6 @@ function AppContent() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onOpenAuth={(mode) => setAuthView(mode)}
-        onDemoLogin={signInDemo}
       />
     );
   }
