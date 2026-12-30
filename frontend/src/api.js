@@ -1,7 +1,12 @@
 import axios from "axios";
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? "" : "https://metricmind-2e04.onrender.com")
+).replace(/\/+$/, "");
+
 const api = axios.create({
-  baseURL: "/api/v1",
+  baseURL: `${API_BASE_URL}/api/v1`,
   timeout: 60000,
 });
 
@@ -64,8 +69,8 @@ export const getIndexedDocuments = async () => {
 };
 
 export const checkHealth = async () => {
-  const response = await axios.get("/health", {
-    timeout: 5000,
+  const response = await axios.get(`${API_BASE_URL}/health`, {
+    timeout: 10000,
   });
   return response.data;
 };

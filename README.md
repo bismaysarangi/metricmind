@@ -4,7 +4,8 @@ AI Business Analyst combining deterministic Pandas calculations on tabular data 
 
 ## Live Demo
 
-- **Production URL:** `[]`
+- **Frontend URL:** `[Add Vercel deployment link here]`
+- **Backend API (Render):** `https://metricmind-2e04.onrender.com/`
 
 ---
 
