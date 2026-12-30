@@ -92,7 +92,7 @@ def search_similar(
     query_embedding = embedding_model.encode([query]).tolist()
 
     where_filter = {"source": source_filter} if source_filter else None
-    n_results = min(top_k, total)
+    n_results = min(max(1, top_k), total)
 
     results = col.query(
         query_embeddings=query_embedding,

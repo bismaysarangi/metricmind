@@ -54,6 +54,8 @@ async def index_pdf(
             chunk_size=settings.chunk_size,
             overlap=settings.chunk_overlap
         )
+        if not parsed["chunks"]:
+            raise HTTPException(status_code=400, detail="No extractable text found in PDF.")
 
         result = index_document(
             chunks=parsed["chunks"],
@@ -72,6 +74,8 @@ async def index_pdf(
             "indexing_result": result
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -97,6 +101,8 @@ async def search_documents(
             "results": results
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -110,6 +116,8 @@ async def get_indexed_documents(current_user: dict = Depends(get_current_user)):
         )
         return result
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -131,5 +139,7 @@ async def remove_document(
             "result": result
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

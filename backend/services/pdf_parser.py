@@ -44,7 +44,9 @@ def chunk_text(text: str, chunk_size: int = 500, overlap: int = 50) -> List[dict
             "end_word": min(end, len(words))
         })
 
-        start = end - overlap
+        if end >= len(words):
+            break
+        start = start + max(1, chunk_size - overlap)
         chunk_index += 1
 
     return chunks

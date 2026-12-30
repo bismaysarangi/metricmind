@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from typing import Optional
 
 from services.chat_service import answer_question
+from services.llm_service import generate_answer
 from api.auth import get_current_user
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
@@ -43,12 +44,17 @@ async def chat(
 
 
 @router.post("/quick")
-async def quick_chat(request: ChatRequest):
+async def quick_chat(
+    request: ChatRequest,
+    current_user: dict = Depends(get_current_user),
+):
     if not request.question.strip():
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
+    if len(request.question) > 1000:
+        raise HTTPException(status_code=400, detail="Question too long. Keep it under 1000 characters.")
+
     try:
-        from services.llm_service import generate_answer
         result = generate_answer(question=request.question)
         return {
             "question": request.question,

@@ -17,7 +17,11 @@ async def upload_file(
     file: UploadFile = File(...),
     current_user: dict = Depends(get_current_user),
 ):
-    ext = os.path.splitext(file.filename)[1].lower()
+    safe_filename = os.path.basename(file.filename or "").strip()
+    if not safe_filename:
+        raise HTTPException(status_code=400, detail="Filename is required.")
+
+    ext = os.path.splitext(safe_filename)[1].lower()
     
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
@@ -26,13 +30,15 @@ async def upload_file(
         )
     
     file_size = 0
-    file_path = get_user_file_path(current_user["id"], file.filename)
+    file_path = get_user_file_path(current_user["id"], safe_filename)
     
     with open(file_path, "wb") as buffer:
         while chunk := await file.read(1024 * 1024):
             file_size += len(chunk)
             if file_size > settings.max_file_size_mb * 1024 * 1024:
-                os.remove(file_path)
+                buffer.close()
+                if os.path.exists(file_path):
+                    os.remove(file_path)
                 raise HTTPException(
                     status_code=413,
                     detail=f"File too large. Maximum size is {settings.max_file_size_mb}MB."
@@ -41,7 +47,7 @@ async def upload_file(
     
     return JSONResponse(content={
         "message": "File uploaded successfully",
-        "filename": file.filename,
+        "filename": safe_filename,
         "size_bytes": file_size,
         "type": ext[1:]
     })
