@@ -4,17 +4,12 @@ import os
 import shutil
 from config import get_settings
 from api.auth import get_current_user
+from services.storage import get_user_upload_dir, get_user_file_path
 
 settings = get_settings()
 router = APIRouter(prefix="/upload", tags=["Upload"])
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".pdf"}
-
-
-def _user_upload_dir(user_id: int) -> str:
-    path = os.path.join(settings.upload_dir, f"user_{user_id}")
-    os.makedirs(path, exist_ok=True)
-    return path
 
 
 @router.post("/")
@@ -31,8 +26,7 @@ async def upload_file(
         )
     
     file_size = 0
-    user_dir = _user_upload_dir(current_user["id"])
-    file_path = os.path.join(user_dir, file.filename)
+    file_path = get_user_file_path(current_user["id"], file.filename)
     
     with open(file_path, "wb") as buffer:
         while chunk := await file.read(1024 * 1024):
@@ -54,7 +48,7 @@ async def upload_file(
 
 @router.get("/files")
 async def list_files(current_user: dict = Depends(get_current_user)):
-    user_dir = _user_upload_dir(current_user["id"])
+    user_dir = get_user_upload_dir(current_user["id"])
     if not os.path.exists(user_dir):
         return {"files": []}
     

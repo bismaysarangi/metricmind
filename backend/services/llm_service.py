@@ -1,8 +1,44 @@
+import copy
+import json
 from groq import Groq
 from typing import List, Optional
 from config import get_settings
 
 settings = get_settings()
+
+# Keep total prompt comfortably under Groq free-tier 8000 TPM limit
+MAX_PROMPT_CHARS = 18000
+
+
+def _compact_metrics_for_llm(calculated_metrics: dict) -> dict:
+    """Trim verbose fields from calculated_metrics for LLM prompt budget without mutating caller data."""
+    compact = copy.deepcopy(calculated_metrics)
+
+    summary = compact.get("dataset_summary")
+    if isinstance(summary, dict):
+        summary.pop("missing_values", None)
+        if isinstance(summary.get("sample_data"), list):
+            summary["sample_data"] = summary["sample_data"][:2]
+
+    rev = compact.get("revenue_metrics")
+    if isinstance(rev, dict) and isinstance(rev.get("time_series"), list):
+        if len(rev["time_series"]) > 24:
+            rev["time_series"] = rev["time_series"][-12:]
+            rev["time_series_truncated_to_last"] = 12
+
+    trends = compact.get("growth_trends")
+    if isinstance(trends, dict) and isinstance(trends.get("trend_data"), list):
+        if len(trends["trend_data"]) > 24:
+            trends["trend_data"] = trends["trend_data"][-12:]
+            trends["trend_data_truncated_to_last"] = 12
+
+    anomalies = compact.get("anomalies")
+    if isinstance(anomalies, dict) and isinstance(anomalies.get("anomaly_records"), list):
+        if len(anomalies["anomaly_records"]) > 10:
+            anomalies["anomaly_records"] = anomalies["anomaly_records"][:10]
+            anomalies["anomaly_records_truncated_to"] = 10
+
+    return compact
 
 
 def get_groq_client() -> Groq:
@@ -27,18 +63,31 @@ def build_user_prompt(question: str, calculated_metrics: Optional[dict], retriev
 
     if calculated_metrics:
         prompt_parts.append("CALCULATED METRICS (from spreadsheet data):")
-        import json
-        prompt_parts.append(json.dumps(calculated_metrics, indent=2))
+        compact_metrics = _compact_metrics_for_llm(calculated_metrics)
+        metrics_json = json.dumps(compact_metrics, separators=(",", ":"), default=str)
+        prompt_parts.append(metrics_json)
         prompt_parts.append("")
 
     if retrieved_chunks:
-        prompt_parts.append("RETRIEVED EVIDENCE (from business reports):")
-        for i, chunk in enumerate(retrieved_chunks, 1):
-            source = chunk.get("metadata", {}).get("source", "unknown")
-            score = chunk.get("similarity_score", 0)
-            prompt_parts.append(f"\n[Source {i}: {source} | Relevance: {score:.2f}]")
-            prompt_parts.append(chunk["text"])
-        prompt_parts.append("")
+        current_len = sum(len(p) for p in prompt_parts)
+        remaining_budget = max(0, MAX_PROMPT_CHARS - current_len - 300)
+        if remaining_budget > 200:
+            prompt_parts.append("RETRIEVED EVIDENCE (from business reports):")
+            for i, chunk in enumerate(retrieved_chunks, 1):
+                source = chunk.get("metadata", {}).get("source", "unknown")
+                score = chunk.get("similarity_score", 0)
+                header = f"\n[Source {i}: {source} | Relevance: {score:.2f}]"
+                text = chunk["text"]
+                if len(header) + len(text) + 2 > remaining_budget:
+                    if remaining_budget > len(header) + 100:
+                        text = text[: remaining_budget - len(header) - 20] + "... [truncated]"
+                        prompt_parts.append(header)
+                        prompt_parts.append(text)
+                    break
+                prompt_parts.append(header)
+                prompt_parts.append(text)
+                remaining_budget -= len(header) + len(text) + 2
+            prompt_parts.append("")
 
     prompt_parts.append("Based on the above evidence, provide a structured analysis answering the question. Cite specific numbers and report passages in your answer.")
 

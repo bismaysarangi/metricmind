@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Optional
 import os
@@ -10,6 +10,8 @@ from services.vector_store import (
     list_indexed_documents,
     delete_document
 )
+from services.storage import get_user_file_path
+from api.auth import get_current_user
 from config import get_settings
 
 settings = get_settings()
@@ -34,8 +36,11 @@ class DeleteRequest(BaseModel):
 
 
 @router.post("/index")
-async def index_pdf(request: IndexRequest):
-    file_path = os.path.join(settings.upload_dir, request.filename)
+async def index_pdf(
+    request: IndexRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    file_path = get_user_file_path(current_user["id"], request.filename)
 
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail=f"File '{request.filename}' not found. Upload it first.")
@@ -54,7 +59,8 @@ async def index_pdf(request: IndexRequest):
             chunks=parsed["chunks"],
             source_filename=request.filename,
             collection_name=request.collection_name,
-            db_path=settings.chroma_db_path
+            db_path=settings.chroma_db_path,
+            user_id=current_user["id"],
         )
 
         return {
@@ -71,14 +77,18 @@ async def index_pdf(request: IndexRequest):
 
 
 @router.post("/search")
-async def search_documents(request: SearchRequest):
+async def search_documents(
+    request: SearchRequest,
+    current_user: dict = Depends(get_current_user),
+):
     try:
         results = search_similar(
             query=request.query,
             collection_name=request.collection_name,
             db_path=settings.chroma_db_path,
             top_k=request.top_k,
-            source_filter=request.source_filter
+            source_filter=request.source_filter,
+            user_id=current_user["id"],
         )
 
         return {
@@ -92,10 +102,11 @@ async def search_documents(request: SearchRequest):
 
 
 @router.get("/documents")
-async def get_indexed_documents():
+async def get_indexed_documents(current_user: dict = Depends(get_current_user)):
     try:
         result = list_indexed_documents(
-            db_path=settings.chroma_db_path
+            db_path=settings.chroma_db_path,
+            user_id=current_user["id"],
         )
         return result
 
@@ -104,12 +115,16 @@ async def get_indexed_documents():
 
 
 @router.delete("/document")
-async def remove_document(request: DeleteRequest):
+async def remove_document(
+    request: DeleteRequest,
+    current_user: dict = Depends(get_current_user),
+):
     try:
         result = delete_document(
             source_filename=request.filename,
             collection_name=request.collection_name,
-            db_path=settings.chroma_db_path
+            db_path=settings.chroma_db_path,
+            user_id=current_user["id"],
         )
         return {
             "message": f"Document '{request.filename}' removed from index",
