@@ -164,21 +164,9 @@ export default function ChatMessage({ message }) {
             </div>
           )}
 
-          {/* Footer Metadata */}
+          {/* Footer Actions */}
           {!isError && (
-            <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5 text-[11px] text-[var(--text-muted)]">
-              <div className="flex items-center gap-3 font-mono">
-                {message.model_used && <span>{String(message.model_used)}</span>}
-                {message.tokens_used != null && (
-                  <span>
-                    {typeof message.tokens_used === "object"
-                      ? message.tokens_used.total_tokens ??
-                        JSON.stringify(message.tokens_used)
-                      : message.tokens_used}{" "}
-                    tokens
-                  </span>
-                )}
-              </div>
+            <div className="mt-3 flex items-center justify-end border-t border-[var(--border-subtle)] pt-2.5 text-[11px] text-[var(--text-muted)]">
               <button
                 onClick={handleCopy}
                 className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
